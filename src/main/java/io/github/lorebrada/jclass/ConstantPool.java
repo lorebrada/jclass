@@ -81,6 +81,48 @@ public final class ConstantPool {
         return pool;
     }
 
+    /** The entry at {@code index}, including the unusable second slot of a long or double. */
+    Constant entry(int index) {
+        return entries[index];
+    }
+
+    private java.util.Map<String, Integer> utf8Indices;
+
+    /**
+     * The first index holding the given Utf8 entry, for writing an attribute name: the attribute
+     * records keep the name, not where it came from.
+     */
+    public int utf8Index(String value) {
+        if (utf8Indices == null) {
+            java.util.Map<String, Integer> m = new java.util.HashMap<>();
+            for (int i = entries.length - 1; i >= 1; i--) {
+                if (entries[i] instanceof Utf8 u) {
+                    m.put(u.value(), i);
+                }
+            }
+            utf8Indices = m;
+        }
+        Integer i = utf8Indices.get(value);
+        if (i == null) {
+            throw new IllegalArgumentException("no Utf8 entry \"" + value + "\" in the constant pool");
+        }
+        return i;
+    }
+
+    /** A copy of this pool with the entry at {@code index} replaced, checked like a pool that was read. */
+    public ConstantPool with(int index, Constant c) {
+        Constant old = get(index);
+        boolean wide = c instanceof LongConst || c instanceof DoubleConst;
+        if (wide != (old instanceof LongConst || old instanceof DoubleConst) || c instanceof Unusable) {
+            throw new IllegalArgumentException("a " + tagName(old) + " can only be replaced by an entry of the same width");
+        }
+        Constant[] copy = entries.clone();
+        copy[index] = c;
+        ConstantPool pool = new ConstantPool(copy);
+        pool.validate();
+        return pool;
+    }
+
     /** One more than the largest valid index, as stored in the class file. */
     public int size() {
         return entries.length;
